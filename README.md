@@ -54,24 +54,31 @@ notifications, generates Stripe invoices, and runs an owner admin panel — curr
 
 ---
 
-## 3. Quick Start (first-time setup)
+## 3. Quick Start
+
+### 3a. Just want to LOOK at the site? (no accounts, 2 commands)
 
 ```bash
-# 1. Install dependencies
 npm install
-
-# 2. Create your env file and fill it in (see §5 for every variable)
-#    The committed .env.local is a template full of REPLACE_ME values — replace them with real keys.
-
-# 3. Set up the database (see §6): run the migration + create storage buckets + set owner UUID
-
-# 4. Run the dev server
-npm run dev        # http://localhost:3000   (admin at /admin)
-
-# 5. Production build / start
-npm run build
-npm run start
+npm run dev        # → http://localhost:3000
 ```
+
+The entire design renders with the placeholder env values — home page, quote flow, services,
+portfolio, SEO pages, admin UI (`/admin`). What **won't** work without real keys: form
+submissions (DB), AI photo assessment/chat, SMS, email, payments, and admin login.
+
+### 3b. Full live setup (in this order)
+
+1. **Install:** `npm install`
+2. **Accounts:** create the 7 accounts in §4 and collect their keys.
+3. **Env:** replace every `REPLACE_ME` in `.env.local` with real values (§5 documents each one).
+4. **Database (Supabase, §6):**
+   - Run all three migrations in order: `001_initial_schema.sql`, `002_ai_quoting.sql`, `003_invoicing.sql`.
+   - Create your owner user (Supabase Auth dashboard), copy its UUID, and replace every
+     `OWNER_UUID_HERE` in the migration policies (§6.2) — admin writes fail silently until you do.
+   - Create the two **public** storage buckets: `quote-photos`, `portfolio-photos` (§6.3).
+5. **Run:** `npm run dev` → submit a test quote at `/quote` and confirm you get the owner email + SMS.
+6. **Deploy (§11):** Vercel + env vars + Stripe webhook + Resend domain + Twilio A2P.
 
 Scripts (from `package.json`):
 - `npm run dev` — Next dev server
@@ -79,9 +86,10 @@ Scripts (from `package.json`):
 - `npm run start` — serve the production build
 - `npm run lint` — ESLint
 
-> The repo ships with `.env.local` pre-populated with `REPLACE_ME` placeholders. **Nothing external
-> works until those are real values.** The site will still build and render with placeholders; only
-> runtime calls (DB, AI, SMS, email, payments) fail.
+> **Re-skinning for a new client (clone-per-client):** edit `src/lib/site.ts` (identity, service
+> area, AI prompts, guarantees/FAQ copy, invoice defaults), tune `src/lib/costTables.ts` pricing,
+> set the `NEXT_PUBLIC_BUSINESS_*` env vars, and update the SEO page folders for the new city.
+> No other code changes needed.
 
 ---
 
