@@ -5,7 +5,19 @@ import type { QuoteRequest } from '@/types';
 type StatCard = { label: string; value: number; bg: string; fg: string };
 
 async function getStats() {
-  const supabase = createServiceClient();
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (
+    !supabaseUrl ||
+    !serviceKey ||
+    supabaseUrl.includes('REPLACE_ME') ||
+    serviceKey === 'REPLACE_ME'
+  ) {
+    return null;
+  }
+
+  try {
+    const supabase = createServiceClient();
   const todayStr = new Date().toISOString().split('T')[0];
 
   const [pendingQuotes, todaysAppts, awaitingPayment, urgentQuotes, recentQuotes, urgentJobs, corrections] =
@@ -69,10 +81,46 @@ async function getStats() {
     urgentJobs: (urgentJobs.data ?? []) as QuoteRequest[],
     accuracy: { within: withinCount, total: scored.length },
   };
+  } catch (err) {
+    console.error('[AdminDashboard] Failed to load stats:', err);
+    return null;
+  }
 }
 
 export default async function AdminDashboardPage() {
   const stats = await getStats();
+
+  if (!stats) {
+    return (
+      <div style={{ maxWidth: 1200, margin: '0 auto', padding: '2rem 1.25rem' }}>
+        <h1
+          style={{
+            fontFamily: 'var(--font-display)',
+            fontSize: '2rem',
+            color: 'var(--color-forest)',
+            marginBottom: '1rem',
+          }}
+        >
+          Dashboard
+        </h1>
+        <div
+          style={{
+            background: '#FEF3C7',
+            border: '1px solid #FCD34D',
+            padding: '1.25rem',
+            borderRadius: '10px',
+            color: '#92400E',
+          }}
+        >
+          <strong>Database not connected.</strong> Add your Supabase keys to{' '}
+          <code>.env.local</code>, run the migration in{' '}
+          <code>supabase/migrations/001_initial_schema.sql</code>, set your owner UUID in the RLS
+          policies, then restart the dev server.
+        </div>
+      </div>
+    );
+  }
+
   const cards: StatCard[] = [
     { label: 'Pending Quotes', value: stats.pending, bg: '#FEF3C7', fg: '#92400E' },
     { label: "Today's Appointments", value: stats.appointments, bg: '#DBEAFE', fg: '#1E40AF' },

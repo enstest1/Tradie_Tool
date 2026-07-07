@@ -1,6 +1,12 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createClient } from '@/lib/supabase/client';
+
+const supabaseConfigured =
+  typeof window !== 'undefined'
+    ? !process.env.NEXT_PUBLIC_SUPABASE_URL?.includes('REPLACE_ME') &&
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY !== 'REPLACE_ME'
+    : true;
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState('');
@@ -8,14 +14,27 @@ export default function AdminLoginPage() {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('error') === 'auth') {
+      setError('Sign-in link expired or invalid. Request a new one.');
+    }
+  }, []);
+
   const send = async () => {
     setSending(true);
     setError(null);
     try {
+      if (!supabaseConfigured) {
+        throw new Error(
+          'Supabase is not configured. Add your project URL and anon key to .env.local, then restart the dev server.'
+        );
+      }
       const supabase = createClient();
       const { error } = await supabase.auth.signInWithOtp({
         email,
-        options: { emailRedirectTo: `${window.location.origin}/admin` },
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/callback?next=/admin`,
+        },
       });
       if (error) throw error;
       setSent(true);
@@ -59,6 +78,22 @@ export default function AdminLoginPage() {
         <p style={{ color: 'var(--color-muted)', marginBottom: '1.5rem', fontSize: '0.9rem' }}>
           Enter your email to receive a one-time sign-in link.
         </p>
+        {!supabaseConfigured && (
+          <div
+            style={{
+              background: '#FEF3C7',
+              border: '1px solid #FCD34D',
+              padding: '0.85rem',
+              borderRadius: '8px',
+              color: '#92400E',
+              fontSize: '0.85rem',
+              marginBottom: '1rem',
+            }}
+          >
+            Supabase keys are still placeholders in <code>.env.local</code>. Add real values and
+            restart <code>npm run dev</code> before signing in.
+          </div>
+        )}
         {sent ? (
           <div
             style={{
